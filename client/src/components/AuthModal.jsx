@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
+import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { CheckSquare, ArrowRight, Sun, Moon } from 'lucide-react';
@@ -27,48 +27,20 @@ function GoogleLogo() {
   );
 }
 
-function GoogleButtonConfigured({ isLight, disabled, onSuccess, onError, onLoadingChange }) {
-  const triggerGoogleLogin = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      onLoadingChange(true);
-      try {
-        await onSuccess(tokenResponse.access_token);
-      } catch (err) {
-        onError(err.response?.data?.error || 'Google sign-in failed.');
-      } finally {
-        onLoadingChange(false);
-      }
-    },
-    onError: () => {
-      onError('Google sign-in was cancelled or failed.');
-    }
-  });
-
+function GoogleButtonConfigured({ isLight, onCredential, onError }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => triggerGoogleLogin()}
-      style={{
-        width: '100%',
-        padding: '11px 14px',
-        borderRadius: '9px',
-        background: isLight ? '#ffffff' : '#1a2234',
-        border: `1px solid ${isLight ? '#cbd5e1' : '#334155'}`,
-        color: isLight ? '#0f172a' : '#f8fafc',
-        fontSize: '0.9rem',
-        fontWeight: 600,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '10px',
-        boxShadow: isLight ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-        opacity: disabled ? 0.65 : 1
-      }}
-    >
-      <GoogleLogo />
-      Continue with Google
-    </button>
+    <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+      <GoogleLogin
+        onSuccess={onCredential}
+        onError={() => onError('Google sign-in failed or was cancelled. Make sure your Gmail is added under Audience -> Test users in Google Cloud Console.')}
+        theme={isLight ? 'outline' : 'filled_black'}
+        size="large"
+        text="continue_with"
+        shape="rectangular"
+        width="388"
+        useOneTap={false}
+      />
+    </div>
   );
 }
 
@@ -135,10 +107,21 @@ export default function AuthModal({ initialMode = 'login', onClose }) {
     }
   };
 
-  const handleGoogleAccessToken = async (accessToken) => {
+  const handleGoogleCredential = async (credentialResponse) => {
+    if (!credentialResponse?.credential) {
+      setError('No Google credential returned.');
+      return;
+    }
     setError('');
-    await loginWithGoogle({ accessToken });
-    if (onClose) onClose();
+    setLoading(true);
+    try {
+      await loginWithGoogle({ credential: credentialResponse.credential });
+      if (onClose) onClose();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Google sign-in verification failed.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDemoSignIn = async (userEmail) => {
@@ -313,10 +296,8 @@ export default function AuthModal({ initialMode = 'login', onClose }) {
             <GoogleOAuthProvider clientId={googleClientId}>
               <GoogleButtonConfigured
                 isLight={isLight}
-                disabled={loading}
-                onSuccess={handleGoogleAccessToken}
+                onCredential={handleGoogleCredential}
                 onError={(msg) => setError(msg)}
-                onLoadingChange={setLoading}
               />
             </GoogleOAuthProvider>
           ) : (
