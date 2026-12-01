@@ -14,8 +14,11 @@ function initDB() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       email TEXT UNIQUE NOT NULL,
-      password TEXT NOT NULL,
+      password TEXT NOT NULL DEFAULT '',
       avatar_color TEXT DEFAULT '#4f46e5',
+      google_id TEXT,
+      avatar_url TEXT,
+      auth_provider TEXT DEFAULT 'local',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -118,6 +121,19 @@ function initDB() {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
   `);
+
+  // Safe migrations for Google OAuth columns on existing databases
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (!userCols.includes('google_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN google_id TEXT');
+  }
+  if (!userCols.includes('avatar_url')) {
+    db.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT');
+  }
+  if (!userCols.includes('auth_provider')) {
+    db.exec("ALTER TABLE users ADD COLUMN auth_provider TEXT DEFAULT 'local'");
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id ON users(google_id) WHERE google_id IS NOT NULL');
 
   // Check if we need demo data
   const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;

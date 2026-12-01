@@ -7,8 +7,8 @@ TaskFlow is a modern, full-stack, collaborative project and task management appl
 ## 🌟 Key Features
 
 1. **User Authentication & Role System**
-   - JWT-based authentication with password hashing (`bcryptjs`).
-   - Profile management with customizable avatars and color identifiers.
+   - JWT-based authentication with password hashing (`bcryptjs`) and **Google OAuth 2.0 Sign-In**.
+   - Profile management with Google profile pictures, customizable avatars, and color identifiers.
    - Quick one-click demo login buttons for instant team testing (Alex, Sarah, Marcus, Elena).
 
 2. **Group Projects & Workspace Management**
@@ -65,3 +65,9 @@ All seeded demo accounts use the password: `password123`
 - **Sarah Chen (Product Designer)**: `sarah@taskflow.dev`
 - **Marcus Johnson (Fullstack Dev)**: `marcus@taskflow.dev`
 - **Elena Rostova (Security Engineer)**: `elena@taskflow.dev`
+
+### 4. Enabling Google Authentication (OAuth 2.0)
+1. Create an **OAuth 2.0 Web Client ID** in [Google Cloud Console](https://console.cloud.google.com/apis/credentials).
+2. Under **Authorized JavaScript origins**, add `http://localhost:3000` (and `http://localhost:3001` if Vite falls back to 3001).
+3. Copy `server/.env.example` to `server/.env` and set `GOOGLE_CLIENT_ID=<your-client-id>`.
+4. Restart the backend server — the **Continue with Google** button will automatically activate.

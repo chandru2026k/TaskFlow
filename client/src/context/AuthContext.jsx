@@ -14,6 +14,24 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem('taskflow_token') || null);
   const [socket, setSocket] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [googleClientId, setGoogleClientId] = useState(
+    () => import.meta.env.VITE_GOOGLE_CLIENT_ID || null
+  );
+
+  // Fetch server auth configuration (e.g., GOOGLE_CLIENT_ID)
+  useEffect(() => {
+    let active = true;
+    axios.get('/api/auth/config')
+      .then((res) => {
+        if (active && res.data?.googleClientId) {
+          setGoogleClientId(res.data.googleClientId);
+        }
+      })
+      .catch(() => {
+        // Ignore if config endpoint is unavailable; falls back to VITE_GOOGLE_CLIENT_ID
+      });
+    return () => { active = false; };
+  }, []);
 
   // Configure axios authorization header
   useEffect(() => {
@@ -58,20 +76,26 @@ export const AuthProvider = ({ children }) => {
     };
   }, [token, user?.id]);
 
+  const persistSession = (data) => {
+    setUser(data.user);
+    setToken(data.token);
+    localStorage.setItem('taskflow_user', JSON.stringify(data.user));
+    return data;
+  };
+
   const login = async (email, password) => {
     const res = await axios.post('/api/auth/login', { email, password });
-    setUser(res.data.user);
-    setToken(res.data.token);
-    localStorage.setItem('taskflow_user', JSON.stringify(res.data.user));
-    return res.data;
+    return persistSession(res.data);
   };
 
   const register = async (name, email, password) => {
     const res = await axios.post('/api/auth/register', { name, email, password });
-    setUser(res.data.user);
-    setToken(res.data.token);
-    localStorage.setItem('taskflow_user', JSON.stringify(res.data.user));
-    return res.data;
+    return persistSession(res.data);
+  };
+
+  const loginWithGoogle = async ({ credential, accessToken }) => {
+    const res = await axios.post('/api/auth/google', { credential, accessToken });
+    return persistSession(res.data);
   };
 
   const logout = () => {
@@ -83,7 +107,17 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, socket, login, register, logout, loading }}>
+    <AuthContext.Provider value={{
+      user,
+      token,
+      socket,
+      googleClientId,
+      login,
+      register,
+      loginWithGoogle,
+      logout,
+      loading
+    }}>
       {children}
     </AuthContext.Provider>
   );
